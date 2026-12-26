@@ -24,6 +24,25 @@ function roundPath(c, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
 }
 
+// Gold words: the same rules as tools/make_short.py, change both
+const NOT_NAMES = new Set("christmas eve thanksgiving easter new year monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december i i'm the a an he she it we you they his her its our your their this that these those is are was were did do does has have had can could will would should who what why when where how which and but or if in on at to for of with from after before now not no yes so send sending rest rip please let say".split(" ")), MOST_GOLD = 6;
+const trimWord = w => w.replace(/^[^\p{L}\p{N}_]+|[^\p{L}\p{N}_]+$/gu, ""), bare = w => trimWord(w).toLowerCase();
+const goldColor = hex => { const v = parseInt(hex.slice(1), 16); return (v >> 16) + (v >> 8 & 255) + (v & 255) > 380 ? "#b05400" : "#ffcd00"; };
+function pickGold(caption, labels = []) {      // names on the photos, scores, WORDS IN CAPITALS, then other names
+  const words = caption.split(/\s+/).filter(Boolean), plain = words.map(trimWord), known = new Set(labels.flatMap(t => t.split(/\s+/)).map(bare).filter(w => w.length > 2)), groups = [], out = [];
+  const loud = plain.map(p => p.length > 2 && /\p{Lu}/u.test(p) && p === p.toUpperCase()), name = plain.map((p, i) => /^\p{Lu}/u.test(p) && !NOT_NAMES.has(p.toLowerCase()) && !loud[i]);
+  for (let i = 0; i < words.length;) {
+    let j = i; while (j < words.length && name[j] && (j === i || (plain[j - 1] && /[\p{L}\p{N}_.'\u2019]$/u.test(words[j - 1])))) j++;
+    const before = words[i - 1], first = i === 0 || !plain[i - 1] || (/[.!?]["\u201d]?$/.test(before) && !/^([\p{L}\p{N}_]\.)+$|^(Jr|Sr|Dr|Mr|Mrs|St)\.$/u.test(before));
+    if (j - i > 1 || (j - i === 1 && !first && plain[i].length > 3)) groups.push(plain.slice(i, j));
+    i = Math.max(j, i + 1);
+  }
+  for (const g of [...plain.filter(p => known.has(p.toLowerCase())).map(p => [p]), ...plain.filter(p => /\p{Nd}/u.test(p)).map(p => [p]), ...plain.filter((p, i) => loud[i]).map(p => [p]), ...groups]) {
+    const fresh = [...new Set(g.map(p => p.toLowerCase()))].filter(w => !out.includes(w)); if (out.length + fresh.length <= MOST_GOLD) out.push(...fresh);
+  }
+  return out;
+}
+
 function fitCard(caption, font, maxH) {
   const pad = 30, room = W - 2 * MARGIN - 2 * pad; let size, lines, lineH, best;
   for (size = 66; size > 33; size -= 2) {
@@ -92,10 +111,10 @@ function prepare(s) {
     for (const w of [27, 68, 270]) { const n = newCanvas(w, w * 16 / 9), x = n.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, n.width, n.height); im = n; }
     b.drawImage(im, 0, 0, bg.width, bg.height); b.fillStyle = "rgba(0,0,0,.35)"; b.fillRect(0, 0, bg.width, bg.height);
   } else { b.fillStyle = "#15171c"; b.fillRect(0, 0, bg.width, bg.height); }
-  const words = []; measure.font = card.font;
+  const words = [], gold = new Set(s.gold || []); measure.font = card.font;
   card.lines.forEach((line, i) => {
     let x = (W - measure.measureText(line).width) / 2; const y = cy + card.pad + i * card.lineH + card.lineH * .52;
-    for (const w of line.split(" ")) { words.push([w, x, y]); x += measure.measureText(w + " ").width; }
+    for (const w of line.split(" ")) { words.push([w, x, y, gold.has(bare(w)) ? goldColor(colors[0]) : colors[1]]); x += measure.measureText(w + " ").width; }
   });
   const shade = first && hero ? b.createLinearGradient(0, H * .353, 0, H) : null;
   if (shade) { shade.addColorStop(0, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(0,0,0,.71)"); }
@@ -142,8 +161,8 @@ function drawFrame(c, P, t, dur) {
     else if (an.text === "pop") { const z = Math.max(back(now), .02), my = cy + card.h / 2; c.translate(W / 2, my); c.scale(z, z); c.translate(-W / 2, -my); }
     const a = c.globalAlpha; c.globalAlpha = a * .933; roundPath(c, MARGIN, cy, W - 2 * MARGIN, card.h, 22); c.fillStyle = colors[0]; c.fill(); c.globalAlpha = a;
     c.lineWidth = 6; c.strokeStyle = colors[2]; roundPath(c, MARGIN + 3, cy + 3, W - 2 * MARGIN - 6, card.h - 6, 20); c.stroke();
-    c.font = card.font; c.textBaseline = "middle"; c.fillStyle = colors[1];
-    P.words.forEach(([word, x, y], i) => { if (an.text === "words") c.globalAlpha = clamp((t - i * each) / .15, 0, 1); if (c.globalAlpha) c.fillText(word, x, y); });
+    c.font = card.font; c.textBaseline = "middle";
+    P.words.forEach(([word, x, y, color], i) => { c.fillStyle = color; if (an.text === "words") c.globalAlpha = clamp((t - i * each) / .15, 0, 1); if (c.globalAlpha) c.fillText(word, x, y); });
     c.restore();
   }
   if (s.channel) { c.font = LABEL_FONT.replace("{}", 34); c.textBaseline = "top"; c.lineJoin = "round"; c.lineWidth = 6; c.strokeStyle = "#000"; c.strokeText(s.channel, MARGIN, H - 215); c.fillStyle = "#fff"; c.fillText(s.channel, MARGIN, H - 215); }

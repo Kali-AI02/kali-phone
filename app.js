@@ -14,7 +14,7 @@ const btn = (text, onclick, className = "") => el("button", { textContent: text,
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
 const pick = () => 1 + Math.floor(Math.random() * 4);
 
-const blank = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), caption: "", photos: [null, null], layout: "classic", color: "Black + white", font: "Strong", style: "",
+const blank = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), caption: "", photos: [null, null], layout: "classic", color: "Black + white", font: "Strong", style: "", gold: [],
   anim: { photo: "slide", move: "zoom", text: "none", effect: "none" }, seconds: 9.5, music: { kind: "hype", tune: pick(), start: 0, name: "", blob: null }, channel: store.get("channel") || "" });
 let S = blank(), tab = "Photos", P = null, playing = null, busy = false, picking = 0, song = null, songKey = "", songJob = 0, actx = null;
 
@@ -151,9 +151,14 @@ const PAGES = {
   Caption: () => {
     const box = el("textarea", { rows: 4, value: S.caption, placeholder: "Say what happened, then ask a question.", "aria-label": "Caption" }), count = el("p", { className: "hint" });
     const words = () => { const n = S.caption.trim().split(/\s+/).filter(Boolean).length; count.textContent = `${n} words. Best is 28 or less.`; count.className = n > 28 ? "hint bad" : "hint"; };
-    box.oninput = () => { S.caption = box.value; words(); changed(); }; words();
+    box.oninput = () => { S.caption = box.value; words(); changed(); golds(); }; words();
+    const chosen = el("div", { className: "chips gold-words" }), tap = w => { S.gold = S.gold.includes(w) ? S.gold.filter(x => x !== w) : [...S.gold, w]; changed(); golds(); };
+    const golds = () => chosen.replaceChildren(...[...new Map(S.caption.split(/\s+/).filter(w => bare(w)).map(w => [bare(w), trimWord(w)]).reverse()).entries()].reverse().map(([w, t]) => { const b = btn(t, () => tap(w), "chip"); b.setAttribute("aria-pressed", S.gold.includes(w)); return b; }));
+    const auto = btn("Auto", () => { S.gold = pickGold(S.caption, S.photos.map(p => p ? p.label : "")); changed(); golds(); if (!S.gold.length) say("No names or scores found. Tap the words you want."); }, "gold");
+    golds();
     const add = e => { const a = box.selectionStart, b = box.selectionEnd, pre = a && !/\s$/.test(box.value.slice(0, a)) ? " " : ""; box.setRangeText(pre + e + " ", a, b, "end"); box.oninput(); };
-    return [box, count, el("div", { className: "emoji" }, ...EMOJI.map(e => { const b = btn(e, () => add(e)); b.onpointerdown = ev => ev.preventDefault(); return b; }))];
+    return [box, count, el("div", { className: "emoji" }, ...EMOJI.map(e => { const b = btn(e, () => add(e)); b.onpointerdown = ev => ev.preventDefault(); return b; })),
+      el("h2", { className: "space", textContent: "Gold words" }), el("p", { className: "hint", textContent: "Tap Auto, or tap the words you want in gold." }), el("div", { className: "row" }, auto, btn("Clear", () => { S.gold = []; changed(); golds(); })), chosen];
   },
   Style: () => {
     const channel = el("input", { type: "text", value: S.channel, placeholder: "Shown at the bottom", maxLength: 40 }); channel.oninput = () => { S.channel = channel.value; store.set("channel", S.channel); changed(); };
