@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Kali</title>
+<meta name="description" content="Make and edit Shorts on your phone.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121317">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kali">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><img src="icons/icon-192.png" alt="" width="32" height="32"><h1>Kali</h1><button id="mine">My Shorts</button><button id="new">New</button></header>
+<main>
+  <section id="stage">
+    <div id="screen"><canvas id="view" width="540" height="960" aria-label="Preview of your Short"></canvas></div>
+    <div id="side"><button id="play" class="big">PLAY</button><button id="make" class="big gold">MAKE SHORT</button><p id="status" role="status"></p></div>
+  </section>
+  <nav id="tabs" role="tablist"></nav>
+  <section id="panel"></section>
+</main>
+<div id="sheet" hidden role="dialog" aria-modal="true"><div id="sheetBody"></div></div>
+<input id="pickPhoto" type="file" accept="image/*" hidden>
+<input id="pickMusic" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac" hidden>
+<script src="draw.js"></script><script src="video.js"></script><script src="app.js"></script>
+</body>
+</html>
